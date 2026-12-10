@@ -1,0 +1,29 @@
+[
+  {
+    "name": "coreutils.texi",
+    "url": "https://raw.githubusercontent.com/coreutils/coreutils/v9.5/doc/coreutils.texi",
+    "revision": "v9.5",
+    "license": "GFDL-1.3-or-later",
+    "sha256": "f0546ff464e5034c94332bf69d07518e082e0542e3d1c5b6de56981726d9bf16",
+    "size": 664960,
+    "fetched": "2026-12-10"
+  },
+  {
+    "name": "windows-standard-info.md",
+    "url": "https://raw.githubusercontent.com/MicrosoftDocs/sdk-api/0797841e74f7d55cba99a08948b601604799ef07/sdk-api-src/content/winbase/ns-winbase-file_standard_info.md",
+    "revision": "0797841e74f7d55cba99a08948b601604799ef07",
+    "license": "CC-BY-4.0",
+    "sha256": "89eeff1db5614695b29965e6be0e1e270b2e22f3cb5f10df507a743c87e3588b",
+    "size": 2665,
+    "fetched": "2026-12-10"
+  },
+  {
+    "name": "python-os.rst",
+    "url": "https://raw.githubusercontent.com/python/cpython/v3.14.4/Doc/library/os.rst",
+    "revision": "v3.14.4",
+    "license": "PSF-2.0",
+    "sha256": "b286b7ef6bdf7450d134e3bb3cf02726520b147fe9f515d821a71bb35a7e3a58",
+    "size": 206300,
+    "fetched": "2026-12-10"
+  }
+]
