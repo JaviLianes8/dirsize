@@ -41,6 +41,8 @@ described in GUIDE.md.
 ### Changed
 
 - Walk switches accept `True` or `False`, not other values interpreted by truthiness.
+- `one_filesystem=True` and `-x` skip all other-device entries, including files
+  reached through followed links. The resolved root sets the device.
 - All CLI output modes, including help and version, return status 1 if their
   reader closes. A failed descriptor redirect does not expose a second error.
 - Pickling a raised filesystem error preserves its importable family, explicit

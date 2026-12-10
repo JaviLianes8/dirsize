@@ -123,9 +123,9 @@ def _visit(path: str, frame: Frame, state: State) -> Generator[Item, None, Frame
         frame.errors += 1
         return None
     info, linked = found
+    if state.options.one_filesystem and info.st_dev != state.root_dev:
+        return None
     if stat.S_ISDIR(info.st_mode) and not linked:
-        if state.options.one_filesystem and info.st_dev != state.root_dev:
-            return None
         key = (info.st_dev, info.st_ino)
         if info.st_ino != 0 and key in state.ancestors:
             # Like du, only a physical walk warns; a followed loop is just not re-entered.

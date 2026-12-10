@@ -32,9 +32,10 @@ starts from a fresh copy of it.
   does. A physical loop (a bind mount of a parent, a hard-linked directory) is a
   `cycle` error, as `du` warns about a circular directory structure.
 - **`include_dirs=True`** adds the blocks each directory takes, as `du` does; with it,
-  the totals match GNU `du -sb` (apparent) and `du -sB1` (disk) on Linux.
-- **`one_filesystem=True`** skips directories on another device than the root
-  (`du -x`).
+  the same byte units as GNU `du -sb` (apparent) and `du -sB1` (disk) are used on Linux.
+  The traversal and permission differences below can change reported totals or rows.
+- **`one_filesystem=True`** skips entries on another device than the resolved root
+  (`du -x`), even when a followed link reaches a file on that device.
 
 ```python
 import os
@@ -117,9 +118,9 @@ opened instead returns zero totals and `measured=False`, keeping the error recor
 
 Raised filesystem errors retain their exception family (for example, they can be
 caught as `FileNotFoundError`) and metadata such as `args`, `errno`, `strerror`,
-`winerror`, `filename`, `filename2` and attached attributes. On ordinary containers,
-back-references to the raised error are kept, and opaque objects remain as attached
-values. Pickle round-trips and process-pool propagation preserve importable error
+`winerror`, `filename`, `filename2` and attached attributes. Built-in containers with
+ordinary keys keep their aliases and back-references to the raised error, even in deeply
+nested state. Objects with custom behavior remain attached as opaque values. Pickle round-trips and process-pool propagation preserve importable error
 families and picklable explicit state. Their `str` and `repr` contain only the error
 kind and a redaction notice, including after unpickling. Callback errors, `ScanError`
 records and explicitly attached data can contain sensitive input; external formatters
@@ -190,15 +191,16 @@ dirsize [-s | --top N | --json] [-A] [-h] [-x] [-L] [-l] [PATH ...]
 | `--json` | one JSON document for all paths |
 | `-A`, `--apparent-size` | apparent sizes instead of disk usage |
 | `-h`, `--human-readable` | sizes such as `1.5K` or `20M` |
-| `-x`, `--one-file-system` | skip directories on other devices |
+| `-x`, `--one-file-system` | skip entries on other devices |
 | `-L`, `--dereference` | follow symlinks and junctions |
 | `-l`, `--count-links` | count hard-linked files every time |
 | `--version`, `--help` | print and exit |
 
 Lines are `size<TAB>path`, as `du` prints them, with sizes in bytes. Paths default to
 `.`. Directories always include their own blocks (as `du` does), so on Linux the output
-matches `du -B1`, `du -sB1`, `du -b` and `du -sb` (with `-A`) byte for byte. A hard link or a directory shared by several paths
-counts only under the first, and a path given twice prints once, like `du`. Command
+uses the same byte units as `du -B1`, `du -sB1`, `du -b` and `du -sb` (with `-A`). The
+traversal differences below can change reported totals or rows. A hard link or a directory
+shared by several paths counts only under the first by default. Command
 line paths are resolved when they are links, like `du -D`.
 With `-l`, repeated file arguments are counted every time; directories are still
 entered once. In JSON mode an already-counted root has `measured=false` and zero
@@ -238,8 +240,11 @@ owned by Python's shared typing objects and is not replaced.
 ## Differences from GNU du
 
 - `dirsize` resolves a command line link (`du -D`); plain `du` measures the link.
-- A directory reached a second time is skipped even without `-L` (two bind mounts of
-  one folder); `du` counts both unless `-L`.
+- A directory is entered at most once, even with `-l`. GNU `du -l` can count a
+  directory reached again through another name, such as a followed symlink or a repeated
+  root argument, unless it would re-enter an ancestor.
+- When the root directory cannot be listed, `dirsize -s` omits its row and exits 1.
+  GNU `du -s` can print a row for the root's own size while also exiting 1.
 - Windows junctions and other name surrogate reparse points are links.
 - The MSYS port of GNU du estimates resident NTFS file allocation differently;
   dirsize uses Windows FILE_STANDARD_INFO directly (8 bytes for a one-byte resident
