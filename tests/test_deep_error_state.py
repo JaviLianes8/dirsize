@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import pickle
 
 import pytest
 
@@ -76,3 +77,31 @@ def test_rebinding_preserves_container_keys_and_the_attribute_dictionary(
     indexed = safe.__dict__["indexed"]
     assert indexed[(safe, frozenset({1, 2}))][0] is safe
     assert original.__dict__["indexed"][key][0] is original
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_set_and_frozenset_back_references_survive_pickle(
+    monkeypatch: pytest.MonkeyPatch,
+    protocol: int,
+) -> None:
+    original = PermissionError(errno.EACCES, "private text", "private path")
+    mutable = {original}
+    frozen = frozenset({original})
+    original.__dict__.update(
+        members=mutable,
+        member_alias=mutable,
+        fixed=frozen,
+        fixed_alias=frozen,
+    )
+    safe = raised(original, monkeypatch)
+    restored = pickle.loads(pickle.dumps(safe, protocol=protocol))
+    for value in (safe, restored):
+        mutable_state = value.__dict__["members"]
+        frozen_state = value.__dict__["fixed"]
+        assert type(mutable_state) is set and type(frozen_state) is frozenset
+        assert mutable_state is value.__dict__["member_alias"]
+        assert frozen_state is value.__dict__["fixed_alias"]
+        assert len(mutable_state) == len(frozen_state) == 1
+        assert next(iter(mutable_state)) is next(iter(frozen_state)) is value
+        assert "private" not in repr(value)
+    assert next(iter(mutable)) is next(iter(frozen)) is original

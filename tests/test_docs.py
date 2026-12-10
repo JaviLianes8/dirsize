@@ -165,3 +165,8 @@ def test_text_files_have_no_em_dash_or_nul() -> None:
 def test_source_files_stay_under_two_hundred_lines() -> None:
     for path in [*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").glob("*.py")]:
         assert path.read_text(encoding="utf-8").count("\n") <= 200, path
+
+
+def test_readme_qualifies_which_roots_produce_a_summary() -> None:
+    assert "one total per measured path" in README
+    assert "an unreadable root has no row" in README

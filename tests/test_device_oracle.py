@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -54,9 +57,56 @@ def test_device_boundary_checks_resolved_files_before_accounting(
         assert out.getvalue() == f"5\t{tmp_path}\n"
 
 
+def _gnu_path() -> str:
+    explicit = os.environ.get("DIRSIZE_DU")
+    candidates = ("du", "gnudu") if explicit is None else (explicit,)
+    for name in candidates:
+        tool = shutil.which(name)
+        if tool is None:
+            continue
+        try:
+            version = subprocess.run(
+                [tool, "--version"],
+                capture_output=True,
+                timeout=10,
+                check=False,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if version.returncode == 0 and b"GNU coreutils" in version.stdout:
+            return tool
+    if explicit is not None:
+        pytest.fail("DIRSIZE_DU must name GNU du")
+    pytest.skip("GNU du is not installed")
+
+
 def _gnu(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-    tool = os.environ.get("DIRSIZE_DU", "gnudu")
-    return subprocess.run([tool, *arguments], capture_output=True, timeout=30, check=False)
+    return subprocess.run(
+        [_gnu_path(), *arguments],
+        capture_output=True,
+        timeout=30,
+        check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+
+
+@contextmanager
+def _alternate_device(local: Path) -> Iterator[Path]:
+    device = local.stat().st_dev
+    for folder in dict.fromkeys(("/dev/shm", "/run/shm", tempfile.gettempdir())):
+        try:
+            if Path(folder).stat().st_dev == device:
+                continue
+            scratch = tempfile.TemporaryDirectory(prefix="dirsize-other-device-", dir=folder)
+        except OSError:
+            continue
+        with scratch as name:
+            path = Path(name)
+            if path.stat().st_dev != device:
+                yield path
+                return
+    pytest.skip("no writable alternate temporary filesystem")
 
 
 def _command(*arguments: str) -> subprocess.CompletedProcess[bytes]:
@@ -72,9 +122,7 @@ def _command(*arguments: str) -> subprocess.CompletedProcess[bytes]:
 
 @POSIX_GNU_COMPARISON
 def test_gnu_du_and_dirsize_exclude_a_link_to_another_real_device(tmp_path: Path) -> None:
-    with tempfile.TemporaryDirectory(dir="/dev/shm") as other:
-        foreign = Path(other)
-        assert foreign.stat().st_dev != tmp_path.stat().st_dev
+    with _alternate_device(tmp_path) as foreign:
         target = foreign / "foreign-file"
         target.write_bytes(b"z" * 23)
         (tmp_path / "local-file").write_bytes(b"local")

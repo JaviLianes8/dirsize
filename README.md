@@ -86,7 +86,8 @@ dirsize [-s] [-A] [-h] [-x] [-L] [-l] [--top N] [--json] [PATH ...]
 ```
 
 Without options it prints the disk usage in bytes of every directory, children first,
-like `du`. `-s` prints one total per path, `-A` uses apparent sizes and `-h` prints sizes
+like `du`. `-s` prints one total per measured path; an unreadable root has no row.
+`-A` uses apparent sizes and `-h` prints sizes
 such as `1.5K` or `20M`, rounded up exactly as `du -h` does. `--top N` lists the N largest
 files of each path and `--json` prints one document with the totals and errors of each
 path; `-s`, `--top` and `--json` exclude each other. `-x`, `-L` and `-l` mean what they
