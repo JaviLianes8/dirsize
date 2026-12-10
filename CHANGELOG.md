@@ -6,9 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-11-01
+## [1.0.0] - 2026-12-10
 
-First stable release and the first one published to PyPI. The public API is the twelve
+First stable release, upgrading PyPI 0.2.0. The public API is the twelve
 names of 0.2.0, now promised to stay compatible for the whole 1.x series: `scan`,
 `iter_dirs`, `largest`, `dir_size`, `file_count`, `Usage`, `DirUsage`, `FileUsage`,
 `ScanError`, `ErrorKind`, `Measure` and `OnError`, with the `dirsize` command and
@@ -17,6 +17,8 @@ described in GUIDE.md.
 
 ### Added
 
+- Result records pickled by 0.2.0 can be read after upgrading. New pickles refer to
+  the public class names.
 - `Usage.size(by)` and `FileUsage.size(by)`, as `DirUsage` already had.
 - `largest` is typed per `kind`: `list[FileUsage]` for files, `list[DirUsage]` for
   directories.
@@ -38,6 +40,12 @@ described in GUIDE.md.
 
 ### Changed
 
+- Walk switches accept `True` or `False`, not other values interpreted by truthiness.
+- All CLI output modes, including help and version, return status 1 if their
+  reader closes. A failed descriptor redirect does not expose a second error.
+- Pickling a raised filesystem error preserves its importable family, explicit
+  metadata and ordinary container back-references without revealing its path in
+  `str` or `repr`.
 - Arguments are checked at the call, before anything is read: a path that is not a
   `str` or `os.PathLike[str]` (bytes included) raises `TypeError`, a path with a NUL
   character `ValueError`; `largest` raises `TypeError` for an `n` that is not an `int`

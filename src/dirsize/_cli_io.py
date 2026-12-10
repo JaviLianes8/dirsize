@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from contextlib import suppress
 from typing import TYPE_CHECKING, NoReturn, TextIO
 
 if TYPE_CHECKING:
@@ -58,10 +59,13 @@ def silence(stream: object) -> None:
         fd = stream.fileno()  # type: ignore[attr-defined]
     except (AttributeError, OSError, ValueError):
         return
-    null = os.open(os.devnull, os.O_WRONLY)
-    if null != fd:  # a closed fd is reused by open(): then it already is the null device
-        os.dup2(null, fd)
-        os.close(null)
+    with suppress(OSError):
+        null = os.open(os.devnull, os.O_WRONLY)
+        if null != fd:  # if open reused the closed fd, it already points at the null device
+            try:
+                os.dup2(null, fd)
+            finally:
+                os.close(null)
 
 
 def say(text: str) -> None:
@@ -104,7 +108,7 @@ class Parser(argparse.ArgumentParser):
         try:
             emit(sys.stdout, message, flush=True)
         except LostOutput:
-            return
+            raise SystemExit(finish(1)) from None
 
 
 def top_count(text: str) -> int:

@@ -48,7 +48,8 @@ Funding = "https://buymeacoffee.com/jlianesglrs"
 
 [tool.hatch.build.targets.sdist]
 # Process notes stay in the repository; third-party files fetched for the tests are never shipped.
-exclude = ["IMPROVEMENTS-round*.md", "CERT-1.0-*.md", "tests/upstream/*", "!tests/upstream/MANIFEST.json"]
+include = ["/src", "/tests/*.py", "/tests/references.json", "/scripts", "/README.md", "/GUIDE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/LICENSE", "/requirements-dev.txt"]
+exclude = ["**/__pycache__", "**/*.pyc"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dirsize"]
@@ -69,3 +70,4 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
 timeout = 300
+required_plugins = ["pytest-timeout"]

@@ -65,7 +65,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None) -> int:
         failures += 1
         say(f"dirsize: {diagnostic(error)}\n")
 
-    stdout = out or sys.stdout
+    stdout = sys.stdout if out is None else out
     try:
         _run(args, stdout, report)
         emit(stdout, "", flush=True)

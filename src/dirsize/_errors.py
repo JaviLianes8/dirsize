@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from importlib import import_module
 
+from ._error_state import ErrorState, recast_state
 from ._types import ErrorHandler, ErrorKind, OnError
 
 # ERROR_CANT_RESOLVE_FILENAME: what Windows reports for a symlink loop (POSIX says ELOOP).
@@ -60,7 +61,8 @@ def cycle_error(path: str) -> OSError:
 
 
 def _raise(error: OSError) -> None:
-    safe = _restore_error(type(error), error.args, error.__dict__, _metadata(error))
+    safe = _new_error(type(error))
+    _set_error_state(safe, recast_state(error, safe, _metadata(error)))
     raise safe from None
 
 
@@ -72,58 +74,47 @@ def _metadata(error: OSError) -> dict[str, object]:
     }
 
 
-def _restore_error(
-    family: type[OSError],
-    args: tuple[object, ...],
-    attributes: dict[str, object],
-    metadata: dict[str, object],
-) -> OSError:
-    # Retain the exception family and explicit metadata without printing input paths.
+def _new_error(family: type[OSError]) -> OSError:
+    # Retain the family and restore state only after pickle memoizes this instance.
     kind = type(
         family.__name__,
         (family,),
-        {"__str__": diagnostic, "__repr__": diagnostic, "__reduce__": _reduce_error},
+        {
+            "__str__": diagnostic,
+            "__repr__": diagnostic,
+            "__reduce__": _reduce_error,
+            "__setstate__": _set_error_state,
+        },
     )
     safe: OSError = OSError.__new__(kind)
-    safe.args = args
-    safe.__dict__.update(attributes)
-    for name, value in metadata.items():
-        setattr(safe, name, value)
     return safe
+
+
+def _set_error_state(error: OSError, state: ErrorState) -> None:
+    error.args, error.__dict__, metadata = state
+    for name, value in metadata.items():
+        setattr(error, name, value)
 
 
 def _reduce_error(
     error: OSError,
-) -> tuple[Callable[..., OSError], tuple[object, ...], dict[str, object]]:
+) -> tuple[Callable[..., OSError], tuple[object, ...], ErrorState]:
     # Names avoid old pickle protocols mapping newer OSError families to OSError.
     family = type(error).__bases__[0]
-    # Deferred state restores back-references after pickle memoizes the exception.
     return (
         _unpickle_error,
-        (
-            family.__module__,
-            family.__qualname__,
-            error.args,
-            {},
-            _metadata(error),
-        ),
-        error.__dict__,
+        (family.__module__, family.__qualname__),
+        (error.args, error.__dict__, _metadata(error)),
     )
 
 
-def _unpickle_error(
-    module: str,
-    qualname: str,
-    args: tuple[object, ...],
-    attributes: dict[str, object],
-    metadata: dict[str, object],
-) -> OSError:
+def _unpickle_error(module: str, qualname: str) -> OSError:
     family: object = import_module(module)
     for name in qualname.split("."):
         family = getattr(family, name)
     if not isinstance(family, type) or not issubclass(family, OSError):
         raise TypeError("expected an OSError family")
-    return _restore_error(family, args, attributes, metadata)
+    return _new_error(family)
 
 
 def diagnostic(error: OSError) -> str:

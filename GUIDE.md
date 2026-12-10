@@ -86,6 +86,7 @@ Mistakes in the call are raised at once, before anything is read:
 | `by` is not `"disk"` or `"apparent"`; `kind` is not `"file"` or `"dir"` | `ValueError` |
 | `n` is not an `int` (`bool` included) | `TypeError` |
 | `n` is negative | `ValueError` |
+| A boolean walk switch is not `True` or `False` | `TypeError` |
 
 A path holding a NUL character raises `ValueError` too. On Windows, paths exceeding
 32,767 UTF-16 code units raise `ValueError` immediately, including at the `iter_dirs`
@@ -116,11 +117,13 @@ opened instead returns zero totals and `measured=False`, keeping the error recor
 
 Raised filesystem errors retain their exception family (for example, they can be
 caught as `FileNotFoundError`) and metadata such as `args`, `errno`, `strerror`,
-`winerror`, `filename`, `filename2` and attached attributes. Pickle round-trips and
-process-pool propagation preserve this family and metadata. Their `str` and `repr`
-contain only the error kind and a redaction notice, including after unpickling.
-Callback errors and `ScanError` records retain the original diagnostic
-data; their explicit path and message fields can contain sensitive input.
+`winerror`, `filename`, `filename2` and attached attributes. On ordinary containers,
+back-references to the raised error are kept, and opaque objects remain as attached
+values. Pickle round-trips and process-pool propagation preserve importable error
+families and picklable explicit state. Their `str` and `repr` contain only the error
+kind and a redaction notice, including after unpickling. Callback errors, `ScanError`
+records and explicitly attached data can contain sensitive input; external formatters
+may include attached notes or attributes.
 
 ```python
 from dirsize import dir_size, scan
@@ -214,7 +217,7 @@ Errors go to standard error as `dirsize: KIND filesystem error (path redacted)`
 and are flushed immediately. Usage errors describe accepted options without echoing
 supplied values. JSON records and normal result lines retain complete paths. The
 exit status is 0 when everything was read, 1 when anything failed or the reader of
-standard output went away (`dirsize | head` ends quietly), and 2 for a usage error. A
+standard output went away (even from `--help` or `--version`), and 2 for a usage error. A
 file name the output cannot encode is printed as its raw bytes on POSIX, as `du`
 does, or with backslash escapes.
 
@@ -245,7 +248,8 @@ owned by Python's shared typing objects and is not replaced.
 
 ## Upgrading from 0.2.0
 
-0.2.0 was never published to PyPI. If you used it from source:
+Upgrade from PyPI 0.2.0 with `python -m pip install --upgrade dirsize`. New
+pickles use the public result class names; 0.2.0 result pickles still load.
 
 - `largest` now raises `TypeError` for an `n` that is not an `int` (a `bool` included),
   and is typed per `kind` (`list[FileUsage]` or `list[DirUsage]`).
@@ -253,6 +257,7 @@ owned by Python's shared typing objects and is not replaced.
   apparent size; `Usage` and `FileUsage` gained the same `size(by)`.
 - `Usage.ok` is false for a path that was not measured.
 - Bytes paths raise `TypeError` instead of producing bytes in the results.
+- Walk switches now reject non-boolean inputs with `TypeError`.
 - An unreadable subdirectory now yields its own `DirUsage` (one error, its own blocks
   with `include_dirs`) and counts in its parent's `dirs`, as `du` lists it.
 - A symlink loop is a `cycle` error on Windows too.

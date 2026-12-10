@@ -52,6 +52,16 @@ class WalkOptions:
     include_dirs: bool = False
     report_cycles: bool = True
 
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("follow_symlinks", self.follow_symlinks),
+            ("one_filesystem", self.one_filesystem),
+            ("count_links", self.count_links),
+            ("include_dirs", self.include_dirs),
+        ):
+            if type(value) is not bool:
+                raise TypeError(f"{name} must be a bool")
+
 
 def check_path(path: object) -> str:
     """Return ``path`` as text; bytes paths and other objects raise ``TypeError``."""
@@ -97,3 +107,16 @@ def check_count(n: object) -> int:
     if count < 0:
         raise ValueError("n must be zero or more")
     return count
+
+
+def __getattr__(name: str) -> object:
+    # The 0.2.0 wheel put these four class names in this module's pickle records.
+    if name == "ScanError":
+        from ._errors import ScanError
+
+        return ScanError
+    if name in ("DirUsage", "FileUsage", "Usage"):
+        from ._results import DirUsage, FileUsage, Usage
+
+        return {"DirUsage": DirUsage, "FileUsage": FileUsage, "Usage": Usage}[name]
+    raise AttributeError("no such attribute")
